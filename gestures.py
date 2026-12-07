@@ -1,4 +1,5 @@
 import math
+import cv2
 import numpy as np
 from tracking import find_hand
 from pynput.mouse import Button
@@ -77,3 +78,54 @@ def pinch(result, gesture, mouse, pinching):
         mouse.release(Button.left)
 
     return pinching
+
+def scroll(result, cursor, mouse, frame, scroll_on, cursor_pinching, anchor, carry):
+    on = 0.25
+    off = 0.40
+    dead = 0.03     
+    speed = 15       
+
+    if cursor is None:
+        return False, False, None, (0, 0)
+
+    hand = result.hand_landmarks[cursor]
+    distance = math.dist((hand[4].x, hand[4].y), (hand[8].x, hand[8].y))
+    palm = math.dist((hand[0].x, hand[0].y), (hand[5].x, hand[5].y))
+    ratio = distance / max(palm, 0.0001)
+
+    was_pinching = cursor_pinching
+    if not cursor_pinching and ratio < on:
+        cursor_pinching = True
+    elif cursor_pinching and ratio > off:
+        cursor_pinching = False
+
+    if cursor_pinching and not was_pinching:
+        anchor = (hand[5].x, hand[5].y)
+        carry = (0, 0)
+    scroll_on = cursor_pinching
+
+    if not scroll_on:
+        return scroll_on, cursor_pinching, anchor, carry
+
+    dx = hand[5].x - anchor[0]
+    dy = anchor[1] - hand[5].y  # hand up = scroll up
+
+    speed_x = math.copysign(abs(dx) - dead, dx) * speed if abs(dx) > dead else 0
+    speed_y = math.copysign(abs(dy) - dead, dy) * speed if abs(dy) > dead else 0
+
+    carry_x = carry[0] + speed_x
+    carry_y = carry[1] + speed_y
+    steps_x = int(carry_x)
+    steps_y = int(carry_y)
+    if steps_x or steps_y:
+        mouse.scroll(steps_x, steps_y)
+    carry = (carry_x - steps_x, carry_y - steps_y)
+
+    h, w, _ = frame.shape
+    start = (int(anchor[0] * w), int(anchor[1] * h))
+    end = (int(hand[5].x * w), int(hand[5].y * h))
+    cv2.circle(frame, start, int(dead * w), (0, 255, 255), 2)
+    cv2.line(frame, start, end, (0, 255, 255), 2)
+    cv2.putText(frame, "SCROLL", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+
+    return scroll_on, cursor_pinching, anchor, carry

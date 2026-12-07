@@ -8,7 +8,7 @@ from pynput.mouse import Controller, Button
 
 from camera import open_camera, read_frame, close_camera
 from tracking import create_landmarker, detect, draw_hands
-from gestures import check_gestures, move_cursor, assign_hands, pinch
+from gestures import check_gestures, move_cursor, assign_hands, pinch, scroll
 
 def main():
     #cam
@@ -24,6 +24,10 @@ def main():
     smooth = None
     cursor_pos = None
     pinching = False
+    scroll_on = False
+    cursor_pinching = False
+    anchor = None
+    carry = (0, 0)
 
     start = time.time()
     print("Starting main loop")
@@ -35,7 +39,9 @@ def main():
 
             result = detect(landmarker, frame, start)
             cursor, gesture, cursor_pos = assign_hands(result, cursor_pos)
-            smooth = move_cursor(result, cursor, mouse, screen_w, screen_h, smooth)
+            scroll_on, cursor_pinching, anchor, carry = scroll(result, cursor, mouse, frame, scroll_on, cursor_pinching, anchor, carry)
+            if not scroll_on:
+                smooth = move_cursor(result, cursor, mouse, screen_w, screen_h, smooth)
             pinching = pinch(result, gesture, mouse, pinching)
 
             if result.hand_landmarks:
