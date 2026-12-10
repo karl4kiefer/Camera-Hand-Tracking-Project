@@ -2,13 +2,15 @@ import cv2
 
 
 def open_camera(index=0):
+    """opens the webcam"""
     cam = cv2.VideoCapture(index)
     if not cam.isOpened():
-        raise RuntimeError("Could not open camera")
+        raise RuntimeError(f"Could not open camera {index}")
     return cam
 
 
 def read_frame(cam):
+    """returns the next mirrored frame or none if the camera stops"""
     ret, frame = cam.read()
     if not ret:
         return None
@@ -16,4 +18,5 @@ def read_frame(cam):
 
 
 def close_camera(cam):
+    """releases the webcam"""
     cam.release()
